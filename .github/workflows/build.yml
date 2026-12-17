@@ -1,0 +1,48 @@
+
+name: Build RoseCalc APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'incoming/**'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          mkdir -p build-input
+          unzip incoming/project.zip -d build-input
+
+      - name: Build APK
+        run: |
+          WRAPPER=$(find build-input -type f -name gradlew | head -n 1)
+          if [ -z "$WRAPPER" ]; then
+            echo "No gradlew found"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          chmod +x "$WRAPPER"
+          cd "$PROJECT_DIR"
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoseCalc-APK
+          path: build-input/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
